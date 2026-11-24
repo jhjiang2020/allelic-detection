@@ -1,6 +1,16 @@
 # Count alleles in a public library
 
-Run these examples from the repository root. Use Python 3.10 or later. The examples use small files in this repository. After setup, you can run every example offline.
+The tool answers two questions. At one variant, how many fragments or molecules support each allele in an ATAC-seq, RNA-seq or ChIP-seq library? Across a chromosome arm, do many expressed variants in an RNA-seq library show a consistent shift in allele dosage?
+
+## Acquisition rules
+
+- **One variant, indexed alignment available.** Read only the region around the variant in the alignment’s native assembly. For macrophage ATAC study PRJNA1102756, the archive supplied BAMs. The earlier analysis built local indexes. With an index, a replay of run SRR28754674 read 4.31 MB including index data for a 4.03 GB BAM. Remote access requires a matching BAI and a server that supports byte ranges.
+- **One variant, only raw reads available.** Use the optional k-mer prescan to find candidate donors before transferring FASTQs. The coronary ATAC study GSE188422 has 35 runs. Its cached sequence evidence lets you prioritize donors for a genotype of interest, such as heterozygosity at rs62362364.
+- **Chromosome-arm RNA scan.** Select libraries by sample metadata and skip the k-mer shortlist. The GSE210522 example uses RNA run SRR20824723. An arm call needs evidence from many sites across the arm. A hit at one variant cannot select samples for this analysis.
+
+For any raw-read workflow, review the selected runs and total compressed transfer size. Give explicit approval before downloading or aligning reads.
+
+Run the examples from the repository root with Python 3.10 or later. After setup, all examples run offline.
 
 ## 1. Set up the tool
 
@@ -13,7 +23,7 @@ mkdir -p results
 
 ## 2. Count a variant in three assays
 
-A focal scan asks one question. How many usable fragments cover each allele at one position? REF is the reference allele. ALT is the other allele in the query.
+REF is the reference allele. ALT is the other allele in the query.
 
 ```sh
 allelic scan examples/cached/atac.json --out results/atac
@@ -33,19 +43,23 @@ Open `report.html` in each output folder. Read `evidence.json` for the quality f
 
 The two ATAC rows come from the same donor. In the Pol II library, reads overlapped the site. Missing base qualities prevented a count. In this case, zero usable fragments give no allele fraction.
 
-Each command reads an indexed slice. The ChIP example uses its original hg19 coordinates. A separate replay requested 4.31 MB from a 4.03 GB ATAC BAM and its index. That total includes the index.
+Each command reads a cached, indexed slice. The ChIP example uses its original hg19 coordinates.
 
-## 3. Review raw-only runs
+## 3. Prescan a multi-donor cohort for one variant
 
-A k-mer is a short sequence. This screen looks for 31-base sequences that cross the variant.
+The prescan looks for 31-base sequences that cross the variant and distinguish REF from ALT. It can use a sequence index or cached results without downloading each donor’s reads. This example includes three runs from GSE188422 and one from GSE261697.
 
 ```sh
 allelic scan examples/cached/shortlist.json --out results/shortlist
 ```
 
-Open `results/shortlist/evidence.tsv`. SRR16865983 has hits for both alleles. SRR16865984 has hits for one allele. Both runs enter the list. SRR16866009 has no hit in the cached screen. SRR28353745 has no cached screen. Neither result establishes the donor genotype.
+Open `results/shortlist/evidence.tsv`. If you want heterozygous donors, follow up **SRR16865983** first. Its library has hits for both alleles. **SRR16865984** has hits for REF alone and also enters the shortlist. At low coverage, a heterozygous donor can show only one allele. Use matched donor DNA if you need a confirmed genotype.
 
-Open `results/shortlist/raw-plan.json`. The two selected runs need **27,314,293,730 bytes** of compressed FASTQ transfer. The scan stops here. For a new variant with missing evidence, look in the output `queries/` folder for the two search files.
+SRR16866009 had no hit. SRR28353745 had no cached screen. Both stay outside the example shortlist, and their genotypes remain unresolved.
+
+Open `results/shortlist/raw-plan.json`. The two selected runs need **27,314,293,730 bytes** of compressed FASTQ transfer. This estimate covers the two hits in this example. For a new variant with missing evidence, look in the output `queries/` folder for the two search files.
+
+**To scan the whole cohort**, you can skip the prescan. The 35 runs in GSE188422 total **515.83 GB** of compressed FASTQs in the cached ENA manifest. Review and approve the full transfer first. Use your own alignment workflow to download all runs, align them to hg38 and index each BAM. Supply those alignments to `allelic scan`. The built-in focal raw plan selects only runs with k-mer hits.
 
 ## 4. Check the approval step
 
@@ -72,4 +86,4 @@ allelic arm-report --counts examples/cached/rna-counts.tsv.gz \
 
 Open `results/arms/chromosomes.tsv`. Both arms of chromosome 20 show a pattern consistent with a 2:1 allele ratio. Chromosome 8 shows this pattern on the long arm. The short arm is unresolved. RNA alone cannot establish chromosome copy number.
 
-The arm plan lists one run and **676,963,734 bytes** of possible raw transfer. The report uses the cached counts, so it needs no raw transfer. The arm workflow skips k-mer screening.
+The arm plan lists one run and **676,963,734 bytes** of possible raw transfer. The report uses the cached counts, so it needs no raw transfer.
