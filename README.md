@@ -4,6 +4,8 @@ Measure human allele evidence at a biallelic SNV in ATAC-seq, RNA-seq or ChIP-se
 
 Start with the [offline tutorial](TUTORIAL.md). It includes real macrophage ATAC, endothelial RNA and GM12878 ChIP examples. See the [validation record](VALIDATION.md) for acquisition costs, source accessions and test scope.
 
+For a variant-focused search, see the [Logan workflow and cost guide](LOGAN_WORKFLOW.md). It covers hosted searches, direct scans on Broad UGER and how to estimate transfer, compute and storage before a batch.
+
 ## Workflow
 
 | Module | Inputs | Outputs |
