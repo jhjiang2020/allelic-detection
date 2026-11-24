@@ -1,0 +1,38 @@
+[
+  {
+    "run": "SRR28754674",
+    "ref_n": 2,
+    "alt_n": 7,
+    "transferred_bytes": 4306514,
+    "source_bam_bytes": 4029268758,
+    "source_index_bytes": 3956288,
+    "transport": "offline HTTP 206 replay of original byte ranges"
+  },
+  {
+    "run": "SRR28754671",
+    "ref_n": 1,
+    "alt_n": 12,
+    "transferred_bytes": 4385655,
+    "source_bam_bytes": 4344457127,
+    "source_index_bytes": 4021208,
+    "transport": "offline HTTP 206 replay of original byte ranges"
+  },
+  {
+    "run": "ENCSR000AKC",
+    "ref_n": 3,
+    "alt_n": 0,
+    "transferred_bytes": 6050433,
+    "source_bam_bytes": 558819243,
+    "source_index_bytes": 5919360,
+    "transport": "offline HTTP 206 replay of original byte ranges"
+  },
+  {
+    "run": "SRR20824723",
+    "ref_n": 5,
+    "alt_n": 12,
+    "transferred_bytes": 1402211,
+    "source_bam_bytes": 102903690,
+    "source_index_bytes": 312208,
+    "transport": "offline HTTP 206 replay of original byte ranges"
+  }
+]

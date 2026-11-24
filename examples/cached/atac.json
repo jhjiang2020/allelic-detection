@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "mode": "focal",
+  "variant": {
+    "id": "rs62362364",
+    "assembly": "hg38",
+    "chrom": "chr5",
+    "pos": 56145744,
+    "ref": "G",
+    "alt": "C"
+  },
+  "reference": {
+    "assembly": "hg38",
+    "window": "atac.window.json"
+  },
+  "libraries": [
+    {
+      "run": "SRR28754674",
+      "sample": "Buffer_7",
+      "assay": "ATAC",
+      "layout": "paired",
+      "cell_resolved": true,
+      "alignment": {
+        "assembly": "hg38",
+        "path": "SRR28754674.bam",
+        "index": "SRR28754674.bam.bai"
+      },
+      "barcodes": "SRR28754674.cells",
+      "duplicates": "endpoints"
+    },
+    {
+      "run": "SRR28754671",
+      "sample": "oxLDL_7",
+      "assay": "ATAC",
+      "layout": "paired",
+      "cell_resolved": true,
+      "alignment": {
+        "assembly": "hg38",
+        "path": "SRR28754671.bam",
+        "index": "SRR28754671.bam.bai"
+      },
+      "barcodes": "SRR28754671.cells",
+      "duplicates": "endpoints"
+    }
+  ]
+}

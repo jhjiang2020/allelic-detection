@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "mode": "arms",
+  "chromosomes": [
+    "chr2",
+    "chr8",
+    "chr20"
+  ],
+  "libraries": [
+    {
+      "run": "SRR20824723",
+      "assay": "RNA",
+      "layout": "paired",
+      "raw": [
+        {
+          "url": "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR208/023/SRR20824723/SRR20824723_1.fastq.gz",
+          "bytes": 241335988,
+          "md5": "4d3bece3f6dd1aebf25b431063721791"
+        },
+        {
+          "url": "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR208/023/SRR20824723/SRR20824723_2.fastq.gz",
+          "bytes": 435627746,
+          "md5": "b274387c80683f0a930005da025c55f9"
+        }
+      ]
+    }
+  ],
+  "assembly": "hg38"
+}

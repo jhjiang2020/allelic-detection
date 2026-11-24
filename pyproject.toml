@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "allelic-detection"
+version = "0.1.0"
+description = "Regional allele counts and chromosome-arm RNA screens in public libraries"
+requires-python = ">=3.10"
+dependencies = ["pysam>=0.22", "scipy>=1.10", "certifi"]
+
+[project.scripts]
+allelic = "allelic_detection.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["allelic_detection*"]
+
+[tool.setuptools.package-data]
+allelic_detection = ["assets/grch38/*"]

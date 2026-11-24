@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "mode": "focal",
+  "variant": {
+    "id": "rs2531711",
+    "assembly": "hg19",
+    "chrom": "chr22",
+    "pos": 20023303,
+    "ref": "T",
+    "alt": "G"
+  },
+  "reference": {
+    "assembly": "hg19",
+    "window": "chip.window.json"
+  },
+  "libraries": [
+    {
+      "run": "ENCSR000AKC",
+      "assay": "ChIP",
+      "layout": "single",
+      "baseq": 25,
+      "role": "IP",
+      "sample": "GM12878",
+      "target": "H3K27ac",
+      "alignment": {
+        "assembly": "hg19",
+        "path": "ENCSR000AKC.bam",
+        "index": "ENCSR000AKC.bam.bai"
+      }
+    },
+    {
+      "run": "ENCSR000DZK",
+      "assay": "ChIP",
+      "layout": "single",
+      "baseq": 25,
+      "role": "IP",
+      "sample": "GM12878",
+      "target": "Pol II phospho-S2",
+      "alignment": {
+        "assembly": "hg19",
+        "path": "ENCSR000DZK.bam",
+        "index": "ENCSR000DZK.bam.bai"
+      }
+    }
+  ]
+}

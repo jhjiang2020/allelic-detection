@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "mode": "focal",
+  "variant": {
+    "assembly": "hg38",
+    "chrom": "chr20",
+    "pos": 279177,
+    "ref": "G",
+    "alt": "A"
+  },
+  "reference": {
+    "assembly": "hg38",
+    "window": "rna.window.json"
+  },
+  "libraries": [
+    {
+      "run": "SRR20824723",
+      "assay": "RNA",
+      "layout": "paired",
+      "wasp": true,
+      "alignment": {
+        "assembly": "hg38",
+        "path": "SRR20824723.bam",
+        "index": "SRR20824723.bam.bai"
+      }
+    }
+  ]
+}

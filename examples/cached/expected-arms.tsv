@@ -1,0 +1,7 @@
+chrom	arm	evidence	panel_sites	ascertained	depth_pass_sites	genes	blocks	quarters	median_depth	median_folded	model_minor	rho	delta_logL	delta_lo	delta_hi	status
+chr2	p	rna-split	8246	74	41	19	10	4	26	0.4375	0.5	0.001	-1.2957	-2.06	-0.7696	calibration_arm
+chr2	q	rna-split	11663	91	49	27	13	4	24	0.4375	0.44	0.001	-0.4031	-0.7157	0.1095	calibration_arm
+chr8	p	rna-split	4731	53	42	20	6	4	29.5	0.3489	0.37	0.001	0.5322	-0.0533	1.5081	unresolved
+chr8	q	rna-split	7107	67	51	19	8	4	22	0.3125	0.31	0.001	0.9321	0.595	1.2107	two_to_one_like
+chr20	p	rna-split	2616	55	38	21	6	4	31	0.3158	0.31	0.001	1.0937	0.5952	1.3433	two_to_one_like
+chr20	q	rna-split	4024	59	41	20	7	4	33.5	0.3179	0.3333	0.001	1.5313	0.9832	2.0284	two_to_one_like

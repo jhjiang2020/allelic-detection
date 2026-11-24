@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "mode": "focal",
+  "variant": {
+    "id": "rs62362364",
+    "assembly": "hg38",
+    "chrom": "chr5",
+    "pos": 56145744,
+    "ref": "G",
+    "alt": "C"
+  },
+  "reference": {
+    "assembly": "hg38",
+    "window": "atac.window.json"
+  },
+  "libraries": [
+    {
+      "run": "SRR16865983",
+      "sample": "GSM5681681",
+      "assay": "ATAC",
+      "layout": "paired",
+      "raw": [
+        {
+          "url": "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR168/083/SRR16865983/SRR16865983_1.fastq.gz",
+          "bytes": 6487042893,
+          "md5": "19fc390d7dbd05ba22580a3705b3e23b"
+        },
+        {
+          "url": "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR168/083/SRR16865983/SRR16865983_2.fastq.gz",
+          "bytes": 6493880733,
+          "md5": "cc09198fba17cdcb4fc04d87bb844804"
+        }
+      ],
+      "kmer": {
+        "hits": "SRR16865983.hits.json"
+      },
+      "accession": "GSE188422"
+    },
+    {
+      "run": "SRR16865984",
+      "sample": "GSM5681680",
+      "assay": "ATAC",
+      "layout": "paired",
+      "raw": [
+        {
+          "url": "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR168/084/SRR16865984/SRR16865984_1.fastq.gz",
+          "bytes": 6729661841,
+          "md5": "69c388c7858c5a8b7fd467eae3dbdacd"
+        },
+        {
+          "url": "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR168/084/SRR16865984/SRR16865984_2.fastq.gz",
+          "bytes": 7603708263,
+          "md5": "b7a553bdd3172fea0647a41845f74d5c"
+        }
+      ],
+      "kmer": {
+        "hits": "SRR16865984.hits.json"
+      },
+      "accession": "GSE188422"
+    },
+    {
+      "run": "SRR16866009",
+      "sample": "GSM5681655",
+      "assay": "ATAC",
+      "layout": "paired",
+      "raw": [
+        {
+          "url": "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR168/009/SRR16866009/SRR16866009_1.fastq.gz",
+          "bytes": 5432681041,
+          "md5": "1c4be890bcd730f058840849e0132e92"
+        },
+        {
+          "url": "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR168/009/SRR16866009/SRR16866009_2.fastq.gz",
+          "bytes": 5681743068,
+          "md5": "1e7a0ac64b1913bd0223ddde82bd0736"
+        }
+      ],
+      "kmer": {
+        "hits": "SRR16866009.hits.json"
+      },
+      "accession": "GSE188422"
+    },
+    {
+      "run": "SRR28353745",
+      "sample": "GSM8148893",
+      "assay": "ATAC",
+      "layout": "paired",
+      "raw": [
+        {
+          "url": "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR283/045/SRR28353745/SRR28353745_1.fastq.gz",
+          "bytes": 367107867,
+          "md5": "a7d827597ee6719b9d14c9bf8390e662"
+        },
+        {
+          "url": "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR283/045/SRR28353745/SRR28353745_2.fastq.gz",
+          "bytes": 372907623,
+          "md5": "910928a6b4adc2034f458c32a25aabf8"
+        }
+      ],
+      "accession": "GSE261697"
+    }
+  ]
+}
