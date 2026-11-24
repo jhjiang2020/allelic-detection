@@ -1,89 +1,118 @@
-# Count alleles in a public library
+# Count alleles in public sequencing data
 
-The tool answers two questions. At one variant, how many fragments or molecules support each allele in an ATAC-seq, RNA-seq or ChIP-seq library? Across a chromosome arm, do many expressed variants in an RNA-seq library show a consistent shift in allele dosage?
+Use this tool to count the two alleles at one variant in ATAC-seq, RNA-seq or ChIP-seq. You can also use RNA-seq to check for a shift in allele dosage across chromosome arms.
 
-## Acquisition rules
+**Each query needs a JSON manifest.** This file tells `allelic scan` what to measure and which libraries to use. An agent can create it from your prompt, or you can create it yourself. Both workflows use GSE188422, a coronary ATAC-seq study, to find donors who may be heterozygous at rs62362364.
 
-- **One variant, indexed alignment available.** Read only the region around the variant in the alignment’s native assembly. For macrophage ATAC study PRJNA1102756, the archive supplied BAMs. The earlier analysis built local indexes. With an index, a replay of run SRR28754674 read 4.31 MB including index data for a 4.03 GB BAM. Remote access requires a matching BAI and a server that supports byte ranges.
-- **One variant, only raw reads available.** Use the optional k-mer prescan to find candidate donors before transferring FASTQs. The coronary ATAC study GSE188422 has 35 runs. Its cached sequence evidence lets you prioritize donors for a genotype of interest, such as heterozygosity at rs62362364.
-- **Chromosome-arm RNA scan.** Select libraries by sample metadata and skip the k-mer shortlist. The GSE210522 example uses RNA run SRR20824723. An arm call needs evidence from many sites across the arm. A hit at one variant cannot select samples for this analysis.
+## Run with an agent
 
-For any raw-read workflow, review the selected runs and total compressed transfer size. Give explicit approval before downloading or aligning reads.
+Open the repository in your agent and give it this prompt. The skill instructions are in [public-allelic-detection](skills/public-allelic-detection/SKILL.md).
 
-Run the examples from the repository root with Python 3.10 or later. After setup, all examples run offline.
+> Use the public-allelic-detection skill in this repository. Find candidate heterozygous donors at rs62362364 in GSE188422. Use the cached study metadata, verified hg38 reference window and k-mer results in `examples/cached/`. Create `results/rs62362364/query.json` for all 35 ATAC runs. Query a matching indexed alignment first if one is available. For raw-only runs, use the cached k-mer results. Report which runs have evidence for both alleles, one allele, no hit or no available screen. Show me the query file, the evidence table, the proposed runs and the total FASTQ transfer. Stop before downloading or aligning raw reads. Wait for my approval.
 
-## 1. Set up the tool
+The agent writes the target in `template.json`. It runs `allelic discover` to build `query.json`, checks the runs, then passes that file to `allelic scan`. The scan writes a separate `raw-plan.json` with the proposed transfer.
+
+For a chromosome-arm query, use this prompt instead.
+
+> Use the public-allelic-detection skill to check chromosomes 8 and 20 in RNA run SRR20824723 from GSE210522. Use chromosome 2 as the baseline. Create `results/rna-arms/query.json`. Use the cached site counts and the split-RNA method. Skip the k-mer screen. Show me the query file and the arm results. Use only the files in this repository.
+
+For a new study, change the accession, assay and biological question. For a focal query, specify the variant, the genome assembly and the donor group you want to study. For an arm query, specify the RNA libraries, target chromosomes and baseline. Tell the agent which local files it may use.
+
+## Run it yourself
+
+Run the commands from the repository root. Use Python 3.10 or later. After setup, the examples run offline. Use a fresh output folder for each query or rerun.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install .
-mkdir -p results
 ```
 
-## 2. Count a variant in three assays
+### 1. Write the focal query template
 
-REF is the reference allele. ALT is the other allele in the query.
+Create a working folder. Copy the checked reference window and the three available k-mer results. Save the JSON below as the discovery template.
 
 ```sh
-allelic scan examples/cached/atac.json --out results/atac
-allelic scan examples/cached/rna-focal.json --out results/rna
-allelic scan examples/cached/chip-rs6518598.json --out results/chip
+query_dir=results/rs62362364
+mkdir -p "$query_dir"
+cp examples/cached/atac.window.json examples/cached/*.hits.json "$query_dir/"
+cat > "$query_dir/template.json" <<'JSON'
+{
+  "schema": 1,
+  "mode": "focal",
+  "variant": {"id": "rs62362364", "assembly": "hg38", "chrom": "chr5", "pos": 56145744, "ref": "G", "alt": "C"},
+  "reference": {"assembly": "hg38", "window": "atac.window.json"},
+  "run_settings": {
+    "SRR16865983": {"kmer": {"hits": "SRR16865983.hits.json"}},
+    "SRR16865984": {"kmer": {"hits": "SRR16865984.hits.json"}},
+    "SRR16866009": {"kmer": {"hits": "SRR16866009.hits.json"}}
+  }
+}
+JSON
 ```
 
-Open `report.html` in each output folder. Read `evidence.json` for the quality filters. These are the expected counts.
+`variant.pos` is the 1-based position. `ref` and `alt` are the reference and alternate alleles on that assembly. For a new variant, obtain these values from a verified variant record. Set `reference.fasta` to the matching indexed FASTA, or supply a verified `reference.window` that covers the new site. Local paths are relative to the **finished manifest**. The optional `run_settings` section attaches cached evidence to specific runs. For a new query, omit these entries unless you have evidence for the same variant and run.
 
-| Library | REF | ALT |
-|---|---:|---:|
-| Macrophage ATAC, donor 7, buffer | 2 | 7 |
-| Macrophage ATAC, donor 7, oxLDL | 1 | 12 |
-| RNA, SRR20824723, after the mapping-bias filter | 5 | 12 |
-| H3K27ac ChIP, rs6518598 | 3 | 0 |
-| Pol II ChIP, rs6518598 | 0 | 0 |
-
-The two ATAC rows come from the same donor. In the Pol II library, reads overlapped the site. Missing base qualities prevented a count. In this case, zero usable fragments give no allele fraction.
-
-Each command reads a cached, indexed slice. The ChIP example uses its original hg19 coordinates.
-
-## 3. Prescan a multi-donor cohort for one variant
-
-The prescan looks for 31-base sequences that cross the variant and distinguish REF from ALT. It can use a sequence index or cached results without downloading each donor’s reads. This example includes three runs from GSE188422 and one from GSE261697.
+### 2. Generate and review the query JSON
 
 ```sh
-allelic scan examples/cached/shortlist.json --out results/shortlist
+allelic discover GSE188422 --assay ATAC --template "$query_dir/template.json" \
+  --soft examples/cached/GSE188422.soft.gz --ena examples/cached/PRJNA778764.ena.tsv \
+  --out "$query_dir/query.json"
 ```
 
-Open `results/shortlist/evidence.tsv`. If you want heterozygous donors, follow up **SRR16865983** first. Its library has hits for both alleles. **SRR16865984** has hits for REF alone and also enters the shortlist. At low coverage, a heterozygous donor can show only one allele. Use matched donor DNA if you need a confirmed genotype.
+Open `results/rs62362364/query.json`. Discovery keeps the target and reference, then adds a `libraries` list with 35 runs. Check the sample identity. Each library needs a unique `run`, an `assay` and a `layout` such as `paired`. The `raw` list gives the FASTQ URLs, compressed sizes in bytes and MD5 checksums. For a new study, omit `--soft` and `--ena` to fetch live metadata.
 
-SRR16866009 had no hit. SRR28353745 had no cached screen. Both stay outside the example shortlist, and their genotypes remain unresolved.
+If you already know the libraries, you can write the finished manifest directly. For an indexed library, set `alignment.assembly`, `alignment.path` and `alignment.index`. Include the called-cell `barcodes` file when counting a cell-selected sample. The macrophage example shows a complete manifest for two libraries. [Indexed ATAC manifest](examples/cached/atac.json)
 
-Open `results/shortlist/raw-plan.json`. The two selected runs need **27,314,293,730 bytes** of compressed FASTQ transfer. This estimate covers the two hits in this example. For a new variant with missing evidence, look in the output `queries/` folder for the two search files.
-
-**To scan the whole cohort**, you can skip the prescan. The 35 runs in GSE188422 total **515.83 GB** of compressed FASTQs in the cached ENA manifest. Review and approve the full transfer first. Use your own alignment workflow to download all runs, align them to hg38 and index each BAM. Supply those alignments to `allelic scan`. The built-in focal raw plan selects only runs with k-mer hits.
-
-## 4. Check the approval step
-
-Run the offline tests.
+### 3. Run the focal scan and read the evidence
 
 ```sh
-python3 -m unittest discover -s tests -q
+allelic scan "$query_dir/query.json" --out "$query_dir/scan"
 ```
 
-The tests try a missing receipt, a declined request and a changed plan. Each case stops before the program opens a FASTQ. The success test uses a dummy adapter and an empty compressed test file. It checks that an approved job can return an indexed BAM.
+**Use regional access first.** The tool reads the variant interval when it has a matching indexed alignment. Remote BAM access requires a BAI and a server that supports byte ranges. In a separate macrophage ATAC example, the archive supplied BAMs and the earlier analysis built local indexes. Replaying the query for SRR28754674 used 4.31 MB, including index data, for a 4.03 GB BAM. [Regional access validation](VALIDATION.md#regional-access-and-storage)
 
-For a real job, review the file sizes, runs, adapter and reference configuration. Use `allelic approve` to record your decision. Only then use `allelic align`. The exact commands are in the [raw alignment instructions](README.md#approve-a-raw-alignment).
+**Use the optional k-mer prescan for raw-only runs.** It checks short sequences that cross the variant. This lets you prioritize donors in a large cohort before transferring FASTQs. Open `scan/evidence.tsv` in the query folder.
 
-## 5. Screen RNA chromosome arms
+| Cached result in GSE188422 | What to do |
+|---|---|
+| SRR16865983 has REF and ALT hits | Prioritize this sample for heterozygote follow-up. |
+| SRR16865984 has REF hits only | Keep it on the shortlist. Low coverage can hide the other allele. |
+| SRR16866009 has no hit | Record the negative screen. The genotype is unresolved. |
+| The other 32 runs have no screen in this example | Record missing evidence. Their genotypes are unresolved. |
 
-Use the cached counts from SRR20824723. The split-RNA method uses one group of molecules to select sites. It tests the other group. This example uses chromosome 2 as the baseline. It requires no donor WGS.
+For runs with missing evidence, the `scan/queries/` folder contains the two allele sequences for an optional index search. Use matched donor DNA if you need a confirmed genotype. Use aligned fragments to measure allele imbalance. Open `scan/raw-plan.json` for the proposed transfer. The two shortlisted runs require **27.31 GB** of compressed FASTQs. Review the runs, bytes and alignment settings before you authorize any raw download or alignment. Only the user gives approval. [Raw alignment commands](README.md#approve-a-raw-alignment)
+
+You can also skip the prescan and analyze every donor. The cached ENA metadata list **515.83 GB** for all 35 runs. Approve the full transfer, use your own pipeline to align all runs to hg38, then put each BAM and index in the query manifest and run the focal scan. The built-in focal raw plan includes runs with k-mer hits.
+
+### 4. Run an RNA chromosome-arm query
+
+For an arm query, set `mode` to `arms`. Set the top-level `assembly`, `chromosomes` and `libraries`. Include both target and baseline chromosomes. Select RNA libraries from their metadata. A single-variant k-mer screen cannot establish an arm-wide shift, so the arm workflow skips it.
+
+This example already has a complete manifest for SRR20824723. Copy it to make your query file. Open it to see the two FASTQ entries. Pass the baseline to `arm-report`. [RNA arm manifest](examples/cached/rna-arms.json)
 
 ```sh
-allelic scan examples/cached/rna-arms.json --out results/arm-plan
+arm_dir=results/rna-arms
+mkdir -p "$arm_dir"
+cp examples/cached/rna-arms.json "$arm_dir/query.json"
+allelic scan "$arm_dir/query.json" --out "$arm_dir/plan"
 allelic arm-report --counts examples/cached/rna-counts.tsv.gz \
   --arms examples/cached/arms.tsv --mode rna-split --baseline chr2 \
-  --out results/arms
+  --out "$arm_dir/report"
 ```
 
-Open `results/arms/chromosomes.tsv`. Both arms of chromosome 20 show a pattern consistent with a 2:1 allele ratio. Chromosome 8 shows this pattern on the long arm. The short arm is unresolved. RNA alone cannot establish chromosome copy number.
+The scan estimates **676,963,734 bytes** for possible raw transfer. The report uses cached RNA counts and needs no donor WGS or raw download. Open `report/chromosomes.tsv` in the arm query folder. Both arms of chromosome 20 and the long arm of chromosome 8 show a pattern consistent with a 2:1 allele ratio. The short arm of chromosome 8 is unresolved. For a new alignment, use `arm-panel` and `arm-count` to generate the site counts first. [RNA counting commands](README.md#count-rna-chromosome-arms)
 
-The arm plan lists one run and **676,963,734 bytes** of possible raw transfer. The report uses the cached counts, so it needs no raw transfer.
+## Check the counter in all three assays
+
+These finished manifests use small indexed slices. Run them directly to see the focal report format.
+
+```sh
+mkdir -p results/counts
+allelic scan examples/cached/atac.json --out results/counts/atac
+allelic scan examples/cached/rna-focal.json --out results/counts/rna
+allelic scan examples/cached/chip-rs6518598.json --out results/counts/chip
+```
+
+Open each `report.html` for counts and `evidence.json` for quality filters. The donor 7 ATAC libraries give 2 REF / 7 ALT in buffer and 1 REF / 12 ALT after oxLDL. The RNA example gives 5 REF / 12 ALT after the mapping-bias filter. The hg19 H3K27ac ChIP example gives 3 REF / 0 ALT. The Pol II library has overlapping reads, but missing base qualities leave zero usable counts. [Expected results and offline tests](VALIDATION.md)
