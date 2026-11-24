@@ -1,0 +1,19 @@
+{
+  "jobDefinitionName": "allelic-logan-scan",
+  "type": "container",
+  "platformCapabilities": ["FARGATE"],
+  "retryStrategy": {"attempts": 2},
+  "timeout": {"attemptDurationSeconds": 21600},
+  "containerProperties": {
+    "image": "<account>.dkr.ecr.us-east-1.amazonaws.com/allelic-logan:<tag>",
+    "jobRoleArn": "arn:aws:iam::<account>:role/allelic-logan-task",
+    "executionRoleArn": "arn:aws:iam::<account>:role/ecsTaskExecutionRole",
+    "resourceRequirements": [
+      {"type": "VCPU", "value": "1"},
+      {"type": "MEMORY", "value": "4096"}
+    ],
+    "fargatePlatformConfiguration": {"platformVersion": "LATEST"},
+    "networkConfiguration": {"assignPublicIp": "ENABLED"},
+    "logConfiguration": {"logDriver": "awslogs"}
+  }
+}

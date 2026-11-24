@@ -30,6 +30,19 @@ A public BAM index was not established for the macrophage submissions. The RNA p
 
 In the original storage audit, the ATAC run occupied 62.91 GB on Broad and identifiable workstation copies occupied 16.79 MB. RNA run trees, reports and tool caches occupied 16.61 GB on Broad and identifiable workstation copies occupied 41.39 MB. These were retained disk measurements, not peak scratch or transfer totals. The historical ATAC project also transferred 240.68 GB of Logan unitigs over 284 completed screens. Hosted query results and existing local unitig files avoid repeating those downloads.
 
+## Logan stream scans
+
+`tests/test_logan.py` serves small zstd unitig files from a local HTTP server in place of S3. The fixture unitigs are cut from the manifest's verified 61-base context. The tests cover:
+
+- both unitig ID styles and the `km:f:` header;
+- a stream truncated halfway, a changed ETag (HTTP 412) and a declared size that disagrees with the bytes served, each of which leaves no result and a `_FAILED` record;
+- skipping completed runs on a rerun;
+- the receipt required above the scan budget, and rejection of an edited plan;
+- a hosted ledger that re-derives evidence from returned unitigs and never overwrites a completed allele;
+- a submission queue that sends runs made public after the v1 cutoff to a local scan.
+
+On 24 November 2026, `adapters/uger-logan` scanned three rs62362364 ATAC runs on Broad UGER (jobs 63348181 and 63348182): SRR17466744, SRR18455388 and SRR10858486, 3.17 GB in total. Each task took 21–24 seconds. A resubmission skipped the completed pilot. `logan-collect` reproduced the earlier hand-run scan exactly for all nine compared fields: windows, highest unitig means, unitig IDs, unitig totals, ETag and size. It also reproduced the two hosted ALT results, abundance 7.6 for SRR18455388 and 3.6 for SRR10858486.
+
 ## Focal fallback and approval
 
 Three coronary ATAC runs came from GSE188422. Per-run hits were independently reconstructed from the distinct historical unitig window offsets, then checked against the archived summary. A fourth run came from GSE261697, whose screen recorded unavailable unitigs.

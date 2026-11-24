@@ -145,6 +145,7 @@ def evidence(lib, base, v, context, hosted=None, scanner=None):
             else scan_unitigs(path, groups)
         )
         method = "cached_unitig_fasta"
+        extra = {}
     else:
         entry = read_json(asset(base, src["hits"]))
         if entry["run"] != lib["run"] or entry["probe_key"] != probe_key(v, context):
@@ -152,11 +153,16 @@ def evidence(lib, base, v, context, hosted=None, scanner=None):
         counts = [entry["ref_windows"], entry["alt_windows"]]
         if any(type(n) is not int or not 0 <= n <= 31 for n in counts):
             raise ValueError("invalid window count")
-        method = "cached_screen"
+        method = entry.get("method", "cached_screen")
+        # Streamed Logan scans also carry abundance and the identity of the object read.
+        extra = {k: entry[k] for k in ("ref_max_unitig_mean", "alt_max_unitig_mean") if k in entry}
+        if "object" in entry:
+            extra["kmer_object"] = f"{entry['object']['url']}#etag={entry['object']['etag']}"
     return dict(
         status="kmer_hit" if any(counts) else "kmer_no_hit",
         method=method,
         ref_windows=counts[0],
         alt_windows=counts[1],
         probe_key=probe_key(v, context),
+        **extra,
     )
