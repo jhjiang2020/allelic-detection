@@ -16,4 +16,4 @@ allelic = "allelic_detection.cli:main"
 include = ["allelic_detection*"]
 
 [tool.setuptools.package-data]
-allelic_detection = ["assets/grch38/*"]
+allelic_detection = ["assets/grch38/*", "assets/scan_unitigs.cpp"]

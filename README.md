@@ -4,7 +4,7 @@ Measure human allele evidence at a biallelic SNV in ATAC-seq, RNA-seq or ChIP-se
 
 Start with the [offline tutorial](TUTORIAL.md). It includes real macrophage ATAC, endothelial RNA and GM12878 ChIP examples. See the [validation record](VALIDATION.md) for acquisition costs, source accessions and test scope.
 
-For a variant-focused search, see the [Logan workflow and cost guide](LOGAN_WORKFLOW.md). It covers hosted searches, direct scans on Broad UGER and how to estimate transfer, compute and storage before a batch.
+For a variant-focused search, see the [Logan workflow and cost guide](LOGAN_WORKFLOW.md). It covers three modes: operator-driven hosted searches of the Logan v1 index, local streamed scans of Logan v1.2 unitig files (`logan-plan`, `logan-scan`, `logan-collect`), and adapters for [Broad UGER](adapters/uger-logan/README.md) and [AWS Batch](adapters/aws-batch-logan/README.md). It also shows how to estimate transfer, compute and storage before a batch.
 
 ## Workflow
 
@@ -53,6 +53,8 @@ allelic import-hosted query.json --query probes/query.json --ref ref.csv --alt a
 ```
 
 Set `hosted_hits` in the manifest to `hosted.json`, then rerun `scan` in a fresh output directory. A hit on either allele can select the run. Whole unitig archives and FASTQs are never downloaded by `scan`. A hosted search is submitted by the operator.
+
+To read a run's complete Logan unitig file instead, plan and stream it with `logan-plan` and `logan-scan`, then point `kmer.hits` at the JSON that `logan-collect` writes. These commands store only matching rows. A plan above 50 GB needs an approval receipt. See the [Logan guide](LOGAN_WORKFLOW.md#scan-logan-v12-files-locally).
 
 ## Approve a raw alignment
 

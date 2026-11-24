@@ -16,6 +16,16 @@ For a BioSample ID, use ENA to find the run accessions first. One BioSample can 
 
 For a known run, `allelic scan` tries its configured alignment first. For a remote BAM, it needs a matching BAI, the correct native reference and a server that honors byte ranges. Its default limit is 32 MiB per run, including the index. If this works, use the regional count. Use the k-mer fallback only for a focal variant. RNA chromosome-arm screening uses a separate panel of sites. [Regional access and storage](VALIDATION.md#regional-access-and-storage)
 
+## Choose a Logan mode
+
+| Mode | Index | Who runs it | Commands | Use it when |
+| --- | --- | --- | --- | --- |
+| **Hosted** | Logan v1, SRA through 10 December 2023 | An operator, in the Logan-Search dashboard | `probes`, `hosted-queue`, `hosted-ledger`, `import-hosted` | You have a variant and no run list, or you want abundance for a small shortlist. |
+| **Local stream** | Logan v1.2, SRA through 31 December 2025 | Your workstation or cluster | `logan-plan`, `approve-logan`, `logan-scan`, `logan-collect` | A hosted lookup timed out, the run went public after the v1 cutoff, or you have a defined run list. |
+| **AWS worker** | Logan v1.2 | AWS Batch on Fargate in your account | `logan-plan`, then `adapters/aws-batch-logan` | You have no UGER or other on-premise cluster. |
+
+Logan-Search documents no programmatic API and no rate limits. The tool therefore never contacts it. It prepares probes, a paced submission sheet and a status ledger. Logan v1 and v1.2 store unitigs at the same path, `s3://logan-pub/u/<run>/<run>.unitigs.fa.zst`, so a local scan records each object's ETag, Last-Modified time and size to identify the file it read.
+
 ## Search the hosted index
 
 1. Generate the probes from a verified focal manifest. Each 61-base probe contains 31 overlapping 31-mers. Every window crosses the variant.
@@ -24,7 +34,7 @@ For a known run, `allelic scan` tries its configured alignment first. For a remo
    allelic probes query.json --out probes
    ```
 
-2. Submit `probes/ref.fa` and `probes/alt.fa` as separate jobs. The public service runs the queries and covers the search compute. The CLI prepares the probes and imports the results. An operator or an external batch script submits the jobs. The documented hosted index covers SRA releases through 2023. It accepts one sequence per job, up to 2,500 bases. Save the two session IDs, search groups, threshold, hit limit and exports. The site retains sessions for one month. [Logan-Search documentation](https://docs.logan-search.org/)
+2. Submit `probes/ref.fa` and `probes/alt.fa` as separate jobs. The public service runs the queries and covers the search compute. The CLI prepares the probes and imports the results. An operator submits the jobs in the dashboard. The documented hosted index covers SRA releases through 2023. It accepts one sequence per job, up to 2,500 bases. Save the two session IDs, search groups, threshold, hit limit and exports. The site retains sessions for one month. [Logan-Search documentation](https://docs.logan-search.org/)
 3. For accession-free discovery, join the exports by run ID and inspect species and assay. The rs62362364 pilot used the human groups and a 25% minimum window match. Each export reached the configured cap of 20,000. All 20,000 REF hits matched every REF window. Filtering the two exports gave 409 human ATAC, RNA and ChIP runs with hits for both alleles. An ATAC filter applied after export cannot recover omitted runs.
 4. To use the result with a run manifest, import the two tables. Each needs an `acc` column and a fractional `kmer_coverage` column. Set `hosted_hits` to the resulting file in the manifest, then scan into a fresh output directory. A missing run in a capped export is unresolved.
 
@@ -48,39 +58,45 @@ To estimate allele abundance, request matching **unitigs** for a returned run. A
 
 The observed 100-second timeout applied to individual unitig lookups in a hosted ATAC batch. The initial search across the index is a separate job. Poll the existing job ID where possible. Back off on temporary service errors and respect any retry interval the service supplies.
 
-## Scan a Logan v1.2 file on Broad UGER
+Keep the lookups in a ledger with one status per run and allele. `hosted-queue` writes a submission sheet that lists small objects first and records conservative pacing: one job in flight, at least 60 seconds between submissions, and a 15-minute pause after three consecutive failures. Runs with a `first_public` date after the v1 cutoff are listed for a local scan instead. Record each result with `hosted-ledger`. For a returned lookup, pass the unitig FASTA the service returned. The tool re-derives the matched windows and the highest abundance itself, with the same rule as a local scan. A completed allele is never overwritten.
+
+```sh
+allelic hosted-queue query.json --ledger ledger.tsv --out queue.tsv
+allelic hosted-ledger query.json --ledger ledger.tsv --run SRR26550024 --allele ref --status timeout
+allelic hosted-ledger query.json --ledger ledger.tsv --run SRR7450383 --allele alt --export SRR7450383.alt.fa
+allelic logan-plan query.json --from-ledger ledger.tsv --out plan.json    # unfinished runs go to a local scan
+```
+
+## Scan Logan v1.2 files locally
 
 Logan v1.2 includes public runs through 31 December 2025. The public S3 bucket stores one compressed unitig FASTA per available run. A BAM-only submission can have a unitig file. You can screen it without obtaining FASTQ or aligning reads. [Logan v1.2 release](https://github.com/IndexThePlanet/Logan/blob/main/Stats-v1.2.md) · [Unitig access and format](https://github.com/IndexThePlanet/Logan/blob/main/Unitigs.md)
 
-1. For an assay-wide screen, select runs with human taxon 9606, library strategy `ATAC-seq` and first public date on or before the release cutoff. Review unusual multiome assay labels if they are in scope. For a known BioSample, select only its relevant runs.
-2. Read the object headers and total the compressed bytes for files you still need. Record missing files separately. Review the volume before starting a large batch. For example, this command returns the size in bytes for one run without downloading the file.
+1. Select the runs. For an assay-wide screen, select human taxon 9606, library strategy `ATAC-seq` and a first public date on or before the release cutoff. Review unusual multiome assay labels if they are in scope. For a known BioSample, select only its relevant runs.
+2. Plan the scan. `logan-plan` reads only object headers. It records each object's size, ETag and Last-Modified time. A missing object (HTTP 404) is reported as missing, never as a run without hits. The plan carries the verified 61-base context, so every later step uses the same probes.
 
    ```sh
-   aws s3api head-object --no-sign-request --region us-east-1 \
-     --bucket logan-pub --key u/SRR28754671/SRR28754671.unitigs.fa.zst \
-     --query ContentLength --output text
+   allelic logan-plan query.json --out plan.json                # every library in the manifest
+   allelic logan-plan query.json --runs runs.txt --out plan.json
    ```
 
-3. For a direct scan, stream the compressed object through `zstd` and the scanner on a compute node. Both alleles share one read of the file. The example below uses Bash, the AWS CLI, `jq`, `zstd` and a C++17 compiler. Run it from the repository root. Use a fresh output directory. The example object is about 248 MB.
+3. Review the plan's `total_bytes`, `missing` and `errors`. A plan above the scan budget (50 GB by default, `--budget-bytes`) needs a receipt. The person approving the transfer types the phrase that `allelic approve-logan --plan plan.json --receipt receipt.json` displays.
+4. Scan. Each unit is one run. `logan-scan` streams the object through `zstd -dc` into the compiled exact 31-mer scanner and tests both alleles in one pass. It keeps only matching rows. It builds the scanner from the packaged source with `$CXX` unless you pass `--scanner`. Completed runs are skipped on a rerun.
 
-   ```bash
-   set -euo pipefail
-   out=results/logan-SRR28754671
-   mkdir -p "$out"
-   allelic probes examples/cached/atac.json --out "$out/probes"
-   c++ -std=c++17 -O3 tools/scan_unitigs.cpp -o "$out/scan_unitigs"
-   ref_window=$(awk '!/^>/ {printf "%s", $0}' "$out/probes/ref.fa")
-   alt_base=$(jq -er '.variant.alt' "$out/probes/query.json")
-   run=SRR28754671
-   aws s3 cp "s3://logan-pub/u/$run/$run.unitigs.fa.zst" - \
-     --no-sign-request --region us-east-1 --only-show-errors |
-     zstd -dc | "$out/scan_unitigs" "$ref_window" "$alt_base" > "$out/hits.tsv.part"
-   mv "$out/hits.tsv.part" "$out/hits.tsv"
+   ```sh
+   allelic logan-scan --plan plan.json --out scan --workers 4     # workstation
+   adapters/uger-logan/submit.sh --plan plan.json --out scan --config config.sh --units 1-1   # UGER pilot
    ```
 
-4. Keep the run ID, probe key, object identity, exact window offsets, matched unitig IDs, abundance and completion status. Record **no match** only after the full stream and scanner finish successfully. The final rename in the example prevents a partial output from appearing complete.
+   On Broad UGER, use [the UGER adapter](adapters/uger-logan/README.md). It submits one array task per run, and RedHat8 workers need a conda-forge compiler. Without a cluster, use [the AWS Batch adapter](adapters/aws-batch-logan/README.md).
+5. Collect. `logan-collect` ranks completed runs: weaker-allele abundance first, then weaker-allele window count, then stronger-allele abundance, then run ID. It writes a hits JSON per run. Set a library's `kmer.hits` to that file, and `allelic scan` reports its windows, highest unitig means and the object read.
 
-**Current CLI behavior.** Streaming as shown above is a separate batch step. The built-in fallback reads local `kmer.unitigs`, a saved `kmer.hits` JSON, or imported hosted coverage. That branch requires a nonempty `raw` list after regional counting is unavailable. For a BAM-only manifest without raw-file entries, run the unitig scan separately. The scanner’s row-level TSV and the CLI’s cached hit JSON have different schemas. [Focal workflow](allelic_detection/workflow.py) · [Cached evidence reader](allelic_detection/kmer.py) · [Unitig scanner](tools/scan_unitigs.cpp)
+   ```sh
+   allelic logan-collect --plan plan.json --scan scan --out ranked.tsv --hits-dir hits
+   ```
+
+A run counts as complete only when four checks pass. The streamed bytes equal the planned size. The object is unchanged, because the request uses `If-Match` with the planned ETag. `zstd` exits 0, which verifies frame integrity. The scanner prints its unitig total. Otherwise the run is marked `failed` with the reason, and no result file is published. The scanner accepts both header forms, `ka:f:` and the `km:f:` that some large files carry. It prefixes unitig IDs with the run accession only when they lack it.
+
+In the rs62362364 test, the hosted lookup timed out for 53 ATAC runs. Streaming their v1.2 objects on UGER read 123.9 GB at a median of 46 MB/s per task, about 0.79 slot-hours in all. For two runs, the hosted ALT result was also available, and the scan reproduced its unitig IDs, abundances and window counts exactly.
 
 ## Budget for transfer, compute and storage
 
