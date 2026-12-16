@@ -79,6 +79,12 @@ Logan v1.2 includes public runs through 31 December 2025. The public S3 bucket s
    allelic logan-plan query.json --runs runs.txt --out plan.json
    ```
 
+   To screen several sites over the same runs, pass one verified focal manifest per site. The result is one multi-site plan (schema 2, kind `logan_multisite_scan`). Each run is streamed once and matched against every site, so `total_bytes` counts each run once and one approval covers all sites. `approve-logan` lists every site before the phrase. A plan with one manifest is the unchanged schema-1 plan. Tools built before multi-site support refuse a schema-2 plan instead of misreading it.
+
+   ```sh
+   allelic logan-plan site_a.json site_b.json site_c.json --runs runs.txt --out plan.json
+   ```
+
 3. Review the plan's `total_bytes`, `missing` and `errors`. A plan above the scan budget (50 GB by default, `--budget-bytes`) needs a receipt. The person approving the transfer types the phrase that `allelic approve-logan --plan plan.json --receipt receipt.json` displays.
 4. Scan. Each unit is one run. `logan-scan` streams the object through `zstd -dc` into the compiled exact 31-mer scanner and tests both alleles in one pass. It keeps only matching rows. It builds the scanner from the packaged source with `$CXX` unless you pass `--scanner`. Completed runs are skipped on a rerun.
 
@@ -93,6 +99,8 @@ Logan v1.2 includes public runs through 31 December 2025. The public S3 bucket s
    ```sh
    allelic logan-collect --plan plan.json --scan scan --out ranked.tsv --hits-dir hits
    ```
+
+   For a multi-site plan, `ranked.tsv` has one row per run per site, with the same columns plus `site` after `run`, ranked within each site. Hits JSON goes to `hits/<site>/<run>.hits.json` and carries that site's own `probe_key`, so it serves as `kmer.hits` in that site's focal manifest.
 
 A run counts as complete only when four checks pass. The streamed bytes equal the planned size. The object is unchanged, because the request uses `If-Match` with the planned ETag. `zstd` exits 0, which verifies frame integrity. The scanner prints its unitig total. Otherwise the run is marked `failed` with the reason, and no result file is published. The scanner accepts both header forms, `ka:f:` and the `km:f:` that some large files carry. It prefixes unitig IDs with the run accession only when they lack it.
 

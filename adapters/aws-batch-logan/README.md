@@ -19,6 +19,8 @@ Use this adapter when you have no UGER or other on-premise cluster. Each Batch a
    # tag and push to <account>.dkr.ecr.us-east-1.amazonaws.com/allelic-logan:<tag>
    ```
 
+   The image compiles the scanner at build time. Rebuild it from a commit with multi-site support before submitting a multi-site plan; an older image fails those runs and publishes no result.
+
 2. **Task role** (`allelic-logan-task`). Grant `s3:GetObject` on the plan and receipt keys and `s3:PutObject` on the output prefix only. The public Logan bucket needs no permission. Grant nothing broader.
 3. **Batch.** Create a Fargate (or Fargate Spot) compute environment and a job queue in `us-east-1`. Edit `<account>` and `<tag>` in `job-definition.json`, then register it:
 

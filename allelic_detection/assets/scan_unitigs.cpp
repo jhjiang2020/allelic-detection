@@ -1,4 +1,11 @@
-// Match either allele's exact 31-mers in a Logan FASTA stream.
+// Match either allele's exact 31-mers in a Logan FASTA stream, for one or more sites.
+//
+//   scan_unitigs REF_CONTEXT_61 ALT_BASE [REF_CONTEXT_61 ALT_BASE ...] < unitigs.fa
+//
+// With one site the output is the original five columns. With several sites a
+// leading `site` column (0-based argument-pair index) is added and a unitig gets
+// one row per site it matches. Each site's probes are built exactly as for a
+// single-site run, so every site's rows equal a separate single-site scan.
 #include <algorithm>
 #include <bitset>
 #include <cstdint>
@@ -6,6 +13,8 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 constexpr int word_length = 31;
 constexpr int context_length = 2 * word_length - 1;
@@ -81,44 +90,62 @@ void write_offsets(const Offsets& offsets) {
 
 int main(int argc, char** argv) {
     try {
-        std::string context = argc == 3 ? argv[1] : "";
-        if (context.size() != context_length || std::string(argv[2]).size() != 1) {
-            throw std::runtime_error("Usage: scan_unitigs REF_CONTEXT_61 ALT_BASE < unitigs.fa");
+        if (argc < 3 || argc % 2 == 0) {
+            throw std::runtime_error(
+                "Usage: scan_unitigs REF_CONTEXT_61 ALT_BASE [REF_CONTEXT_61 ALT_BASE ...] < unitigs.fa");
         }
-        char alt = argv[2][0];
-        if (std::any_of(context.begin(), context.end(), [](char base) { return base_code(base) < 0; })
-                || base_code(alt) < 0 || base_code(alt) == base_code(context[word_length - 1])) {
-            throw std::runtime_error("Expected A/C/G/T context and a distinct A/C/G/T alternate allele");
-        }
-        const auto probes = make_probes(context, alt);
-        Offsets ref_eligible, alt_eligible;
-        for (const auto& probe : probes) {
-            ref_eligible |= probe.second.ref;
-            alt_eligible |= probe.second.alt;
-        }
-        if (ref_eligible.none() || alt_eligible.none()) {
-            throw std::runtime_error("No allele-distinguishing 31-mers for at least one allele");
+        const size_t sites = (argc - 1) / 2;
+        const bool multi = sites > 1;
+        // A k-mer may belong to several sites when their contexts overlap; keep each site's windows apart.
+        std::unordered_map<uint64_t, std::vector<std::pair<size_t, AlleleWindows>>> probes;
+        std::vector<Offsets> ref_eligible(sites), alt_eligible(sites);
+        for (size_t s = 0; s < sites; ++s) {
+            std::string context = argv[1 + 2 * s];
+            std::string alt_arg = argv[2 + 2 * s];
+            if (context.size() != context_length || alt_arg.size() != 1) {
+                throw std::runtime_error(
+                    "Usage: scan_unitigs REF_CONTEXT_61 ALT_BASE [REF_CONTEXT_61 ALT_BASE ...] < unitigs.fa");
+            }
+            char alt = alt_arg[0];
+            if (std::any_of(context.begin(), context.end(), [](char base) { return base_code(base) < 0; })
+                    || base_code(alt) < 0 || base_code(alt) == base_code(context[word_length - 1])) {
+                throw std::runtime_error("Expected A/C/G/T context and a distinct A/C/G/T alternate allele");
+            }
+            for (const auto& probe : make_probes(context, alt)) {
+                ref_eligible[s] |= probe.second.ref;
+                alt_eligible[s] |= probe.second.alt;
+                probes[probe.first].emplace_back(s, probe.second);
+            }
+            if (ref_eligible[s].none() || alt_eligible[s].none()) {
+                throw std::runtime_error("No allele-distinguishing 31-mers for at least one allele");
+            }
         }
         std::ios_base::sync_with_stdio(false);
         std::cin.tie(nullptr);
         std::string line, header;
         RollingWord word;
-        AlleleWindows hits;
+        std::vector<AlleleWindows> hits(sites);
+        bool any_hit = false;
         size_t length = 0;
         size_t records = 0;
 
         auto emit = [&] {
-            if (hits.ref.none() && hits.alt.none()) return;
+            if (!any_hit) return;
             const auto split = header.find_first_of(" \t");
             auto annotation = split == std::string::npos ? "" : header.substr(split + 1);
             std::replace(annotation.begin(), annotation.end(), '\t', ' ');
-            std::cout << header.substr(0, split) << '\t' << length << '\t' << annotation << '\t';
-            write_offsets(hits.ref);
-            std::cout << '\t';
-            write_offsets(hits.alt);
-            std::cout << '\n';
+            for (size_t s = 0; s < sites; ++s) {
+                if (hits[s].ref.none() && hits[s].alt.none()) continue;
+                if (multi) std::cout << s << '\t';
+                std::cout << header.substr(0, split) << '\t' << length << '\t' << annotation << '\t';
+                write_offsets(hits[s].ref);
+                std::cout << '\t';
+                write_offsets(hits[s].alt);
+                std::cout << '\n';
+            }
         };
 
+        if (multi) std::cout << "site\t";
         std::cout << "unitig\tlength\tabundance_annotation\tref_windows\talt_windows\n";
         while (std::getline(std::cin, line)) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -129,7 +156,8 @@ int main(int argc, char** argv) {
                 header = line.substr(1);
                 if (header.empty()) throw std::runtime_error("Missing FASTA label");
                 ++records;
-                hits = AlleleWindows{};
+                if (any_hit) std::fill(hits.begin(), hits.end(), AlleleWindows{});
+                any_hit = false;
                 word = RollingWord{};
                 length = 0;
                 continue;
@@ -140,15 +168,27 @@ int main(int argc, char** argv) {
                 if (!word.advance(base)) continue;
                 auto found = probes.find(word.canonical());
                 if (found != probes.end()) {
-                    hits.ref |= found->second.ref;
-                    hits.alt |= found->second.alt;
+                    for (const auto& entry : found->second) {
+                        hits[entry.first].ref |= entry.second.ref;
+                        hits[entry.first].alt |= entry.second.alt;
+                    }
+                    any_hit = true;
                 }
             }
         }
         if (std::cin.bad() || !records || !length) throw std::runtime_error("Incomplete or empty FASTA input");
         emit();
-        std::cerr << "unitigs=" << records << " ref_eligible_windows=" << ref_eligible.count()
-                  << " alt_eligible_windows=" << alt_eligible.count() << '\n';
+        std::cerr << "unitigs=" << records;
+        if (multi) {
+            std::cerr << " sites=" << sites << '\n';
+            for (size_t s = 0; s < sites; ++s) {
+                std::cerr << "site=" << s << " ref_eligible_windows=" << ref_eligible[s].count()
+                          << " alt_eligible_windows=" << alt_eligible[s].count() << '\n';
+            }
+        } else {
+            std::cerr << " ref_eligible_windows=" << ref_eligible[0].count()
+                      << " alt_eligible_windows=" << alt_eligible[0].count() << '\n';
+        }
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

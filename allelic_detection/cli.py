@@ -74,7 +74,8 @@ def main(argv=None):
         if action == "align":
             a.add_argument("--out", required=True)
     lp = sub.add_parser("logan-plan", help="check Logan unitig objects for a focal manifest (no download)")
-    lp.add_argument("manifest")
+    lp.add_argument("manifest", nargs="+",
+                    help="focal manifest; several give one multi-site plan that streams each run once")
     lp.add_argument("--out", required=True)
     pick = lp.add_mutually_exclusive_group()
     pick.add_argument("--runs", help="file with one run accession per line")
@@ -136,14 +137,21 @@ def main(argv=None):
         elif a.action == "align":
             acquisition.align(a.plan, a.adapter, a.config, a.receipt, a.out)
         elif a.action == "logan-plan":
-            m, context = hosted.focal_query(a.manifest)
+            queries = [hosted.focal_query(path) for path in a.manifest]
             if a.runs:
                 runs = [x.strip() for x in Path(a.runs).read_text().split() if x.strip()]
             elif a.from_ledger:
-                runs = hosted.unresolved_runs(a.manifest, a.from_ledger)
+                if len(a.manifest) > 1:
+                    raise ValueError("--from-ledger takes one manifest; pass --runs for a multi-site plan")
+                runs = hosted.unresolved_runs(a.manifest[0], a.from_ledger)
             else:
-                runs = [lib["run"] for lib in m["libraries"]]
-            plan = logan.make_plan(m["variant"], context, runs, a.release_hint)
+                runs = [lib["run"] for m, _ in queries for lib in m["libraries"]]
+            if len(queries) == 1:
+                m, context = queries[0]
+                plan = logan.make_plan(m["variant"], context, runs, a.release_hint)
+            else:
+                plan = logan.make_multisite_plan([(m["variant"], c) for m, c in queries], runs, a.release_hint)
+                print("sites: " + ", ".join(s["id"] for s in plan["sites"]))
             with Path(a.out).open("x") as f:
                 json.dump(plan, f, indent=2)
             print(f"{len(plan['runs'])} runs; {plan['total_bytes']:,} compressed bytes; "

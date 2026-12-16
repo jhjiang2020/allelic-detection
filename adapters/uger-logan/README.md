@@ -12,6 +12,8 @@ This adapter runs `allelic logan-scan` as a UGER array, one task per run in a Lo
    allelic logan-plan query.json --from-ledger ledger.tsv --out plan.json   # runs a hosted lookup did not finish
    ```
 
+   For several sites over the same runs, pass one manifest per site and `--runs runs.txt`; each task then streams its run once for all sites. The cluster environment must be installed from a commit with multi-site support, because each task compiles the scanner from the installed package.
+
 3. Read the plan's `total_bytes`, `missing` and `errors`. A plan above the scan budget (50 GB by default) needs a receipt. The person approving types the phrase: `allelic approve-logan --plan plan.json --receipt receipt.json`.
 
 ## Submit
